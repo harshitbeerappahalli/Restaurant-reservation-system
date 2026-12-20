@@ -1,0 +1,193 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Restaurant Operations Dashboard</h1>
+    <p class="page-subtitle">
+      Live overview of today's table occupancy, guest reservations, and menu readiness
+      @if (summary(); as s) { &mdash; <strong>{{ s.today }}</strong> }
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-secondary" (click)="loadSummary()" [disabled]="loading()">
+      <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+    </button>
+    <a class="btn btn-brand" routerLink="/reservations">
+      <i class="bi bi-plus-circle me-1"></i> New Reservation
+    </a>
+  </div>
+</div>
+
+<app-alert-banner
+  [errorMessage]="error()"
+  [successMessage]="success()"
+  (clearError)="error.set(null)"
+  (clearSuccess)="success.set(null)"
+/>
+
+@if (loading()) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-warning" role="status"></div>
+    <p class="text-muted mt-2">Loading live restaurant metrics...</p>
+  </div>
+} @else if (summary(); as s) {
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="kpi-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small fw-semibold text-uppercase">Today's Bookings</div>
+            <div class="fs-2 fw-bold mt-1">{{ s.todayReservationsCount }}</div>
+            <div class="small text-muted">
+              Booked: <strong>{{ s.todayBookedCount }}</strong> &bull; Seated: <strong>{{ s.todayCheckedInCount }}</strong>
+            </div>
+          </div>
+          <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-calendar2-event"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="kpi-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small fw-semibold text-uppercase">Dining Tables</div>
+            <div class="fs-2 fw-bold mt-1">{{ s.availableTables }} <span class="fs-6 fw-normal text-muted">/ {{ s.totalTables }} free</span></div>
+            <div class="small text-muted">
+              Occupied: <strong>{{ s.occupiedTables }}</strong> &bull; Reserved: <strong>{{ s.reservedTables }}</strong>
+            </div>
+          </div>
+          <div class="kpi-icon bg-success-subtle text-success"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="kpi-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small fw-semibold text-uppercase">Menu Catalog</div>
+            <div class="fs-2 fw-bold mt-1">{{ s.availableMenuItems }} <span class="fs-6 fw-normal text-muted">/ {{ s.totalMenuItems }} items</span></div>
+            <div class="small text-muted">
+              Active Categories: <strong>{{ s.activeCategories }}</strong> / {{ s.totalCategories }}
+            </div>
+          </div>
+          <div class="kpi-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-journal-richtext"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+      <div class="kpi-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="text-muted small fw-semibold text-uppercase">Guests &amp; Upcoming</div>
+            <div class="fs-2 fw-bold mt-1">{{ s.totalCustomers }}</div>
+            <div class="small text-muted">
+              Active upcoming bookings: <strong>{{ s.upcomingReservationsCount }}</strong>
+            </div>
+          </div>
+          <div class="kpi-icon bg-info-subtle text-info-emphasis"><i class="bi bi-people-fill"></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Today's Reservations -->
+  <div class="card-modern mb-4">
+    <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-warning"></i>Today's Reservations</h5>
+        <small class="text-muted">Quick check-in, completion, and cancellation controls</small>
+      </div>
+      <a class="btn btn-sm btn-outline-primary" routerLink="/reservations">View All Reservations</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Time Slot</th>
+            <th>Guest</th>
+            <th>Table</th>
+            <th>Guests</th>
+            <th>Status</th>
+            <th class="text-end">Quick Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of s.todayReservations; track r.reservationId) {
+            <tr>
+              <td class="fw-semibold">{{ r.reservationCode }}</td>
+              <td>{{ formatTime(r.startTime) }} &ndash; {{ formatTime(r.endTime) }}</td>
+              <td>
+                <div class="fw-medium">{{ r.customerName }}</div>
+                <small class="text-muted">{{ r.customerPhone }}</small>
+              </td>
+              <td>
+                <span class="fw-semibold">{{ r.tableNumber }}</span>
+                <small class="text-muted d-block">{{ r.sectionName }}</small>
+              </td>
+              <td>{{ r.guestCount }} / {{ r.tableCapacity }}</td>
+              <td><app-status-badge [status]="r.status" /></td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  @if (r.status === 'BOOKED') {
+                    <button class="btn btn-outline-success" (click)="changeStatus(r.reservationId, 'CHECKED_IN')" title="Check In">
+                      <i class="bi bi-box-arrow-in-right"></i> Check-In
+                    </button>
+                  }
+                  @if (r.status === 'CHECKED_IN') {
+                    <button class="btn btn-outline-primary" (click)="changeStatus(r.reservationId, 'COMPLETED')" title="Mark Completed">
+                      <i class="bi bi-check2-all"></i> Complete
+                    </button>
+                  }
+                  @if (r.status === 'BOOKED' || r.status === 'CHECKED_IN') {
+                    <button class="btn btn-outline-danger" (click)="changeStatus(r.reservationId, 'CANCELLED')" title="Cancel">
+                      <i class="bi bi-x-circle"></i> Cancel
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="text-center py-4 text-muted">
+                No reservations scheduled for today yet.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Floor Table Occupancy Grid -->
+  <div class="card-modern">
+    <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-0 fw-bold"><i class="bi bi-layout-wtf me-2 text-warning"></i>Floor Table Occupancy</h5>
+        <small class="text-muted">Live dining table capacity and availability across restaurant sections</small>
+      </div>
+      <a class="btn btn-sm btn-outline-secondary" routerLink="/dining-tables">Manage Tables</a>
+    </div>
+    <div class="p-3">
+      <div class="row g-3">
+        @for (t of s.tables; track t.tableId) {
+          <div class="col-6 col-md-4 col-lg-3">
+            <div class="table-tile p-3 rounded-3 border h-100" [class]="'status-' + t.tableStatus.toLowerCase()">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold fs-5">{{ t.tableNumber }}</span>
+                <app-status-badge [status]="t.tableStatus" />
+              </div>
+              <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ t.sectionName }}</div>
+              <div class="small text-muted"><i class="bi bi-people me-1"></i>Seats up to {{ t.seatingCapacity }}</div>
+              <div class="small text-muted mt-1">Active bookings: <strong>{{ t.activeReservationCount }}</strong></div>
+            </div>
+          </div>
+        } @empty {
+          <div class="col-12 text-center text-muted py-3">No dining tables configured.</div>
+        }
+      </div>
+    </div>
+  </div>
+}

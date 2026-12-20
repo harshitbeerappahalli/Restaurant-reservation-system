@@ -1,0 +1,195 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Menu Items</h1>
+    <p class="page-subtitle">Maintain dishes, pricing, dietary labels, and kitchen availability</p>
+  </div>
+  <button class="btn btn-brand" (click)="openCreate()">
+    <i class="bi bi-plus-lg me-1"></i> Add Menu Item
+  </button>
+</div>
+
+<app-alert-banner
+  [errorMessage]="error()"
+  [successMessage]="success()"
+  (clearError)="error.set(null)"
+  (clearSuccess)="success.set(null)"
+/>
+
+<!-- Filters -->
+<div class="card-modern p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Search</label>
+      <input type="text" class="form-control" placeholder="Item code, name, or category..."
+             [(ngModel)]="searchTerm" (keyup.enter)="loadItems()">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Category</label>
+      <select class="form-select" [(ngModel)]="selectedCategoryId" (change)="loadItems()">
+        <option [ngValue]="null">All Categories</option>
+        @for (cat of categories(); track cat.categoryId) {
+          <option [ngValue]="cat.categoryId">{{ cat.categoryName }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Availability</label>
+      <select class="form-select" [(ngModel)]="selectedStatus" (change)="loadItems()">
+        <option value="">All</option>
+        @for (st of availabilityOptions; track st) {
+          <option [value]="st">{{ st.replace('_', ' ') }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button class="btn btn-primary flex-grow-1" (click)="loadItems()"><i class="bi bi-search me-1"></i> Filter</button>
+      <button class="btn btn-outline-secondary" (click)="searchTerm=''; selectedCategoryId=null; selectedStatus=''; loadItems()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card-modern">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Item Name</th>
+          <th>Category</th>
+          <th>Price (INR)</th>
+          <th>Dietary</th>
+          <th>Availability</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="7" class="text-center py-4 text-muted">Loading menu items...</td></tr>
+        } @else {
+          @for (item of items(); track item.menuItemId) {
+            <tr>
+              <td class="fw-semibold text-primary">{{ item.itemCode }}</td>
+              <td class="fw-medium">{{ item.itemName }}</td>
+              <td>{{ item.categoryName }}</td>
+              <td class="fw-semibold">&#8377;{{ item.price | number:'1.2-2' }}</td>
+              <td><app-status-badge [status]="item.dietaryLabel" /></td>
+              <td><app-status-badge [status]="item.availabilityStatus" /></td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <button class="btn btn-outline-secondary" (click)="detailItem.set(item)" title="Details"><i class="bi bi-eye"></i></button>
+                  <button class="btn btn-outline-primary" (click)="openEdit(item)" title="Edit"><i class="bi bi-pencil"></i></button>
+                  <button class="btn btn-outline-danger" (click)="deleteTarget.set(item)" title="Delete"><i class="bi bi-trash"></i></button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="text-center py-4 text-muted">No menu items match the current filters.</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Form Modal -->
+@if (showFormModal()) {
+  <div class="modal-backdrop-custom" (click)="showFormModal.set(false)">
+    <div class="modal-panel-custom p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">{{ editingId() ? 'Edit Menu Item' : 'Add Menu Item' }}</h5>
+        <button type="button" class="btn-close" (click)="showFormModal.set(false)"></button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submitForm()">
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label fw-semibold">Item Code *</label>
+            <input type="text" class="form-control" formControlName="itemCode" placeholder="e.g., STR-005">
+            @if (form.controls.itemCode.touched && form.controls.itemCode.invalid) {
+              <div class="invalid-feedback-custom">Use 2-30 alphanumeric/hyphen characters.</div>
+            }
+          </div>
+          <div class="col-md-7">
+            <label class="form-label fw-semibold">Category *</label>
+            <select class="form-select" formControlName="categoryId">
+              <option [ngValue]="0" disabled>Select a category</option>
+              @for (cat of categories(); track cat.categoryId) {
+                <option [ngValue]="cat.categoryId">{{ cat.categoryName }}</option>
+              }
+            </select>
+            @if (form.controls.categoryId.touched && form.controls.categoryId.invalid) {
+              <div class="invalid-feedback-custom">Please select a category.</div>
+            }
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Item Name *</label>
+            <input type="text" class="form-control" formControlName="itemName" placeholder="Dish name">
+            @if (form.controls.itemName.touched && form.controls.itemName.invalid) {
+              <div class="invalid-feedback-custom">Item name is required (2-120 characters).</div>
+            }
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Price (INR) *</label>
+            <input type="number" step="0.01" min="0.01" class="form-control" formControlName="price">
+            @if (form.controls.price.touched && form.controls.price.invalid) {
+              <div class="invalid-feedback-custom">Enter a valid price &gt; 0.</div>
+            }
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Dietary Label *</label>
+            <select class="form-select" formControlName="dietaryLabel">
+              @for (d of dietaryOptions; track d) {
+                <option [value]="d">{{ d.replace('_', ' ') }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Availability *</label>
+            <select class="form-select" formControlName="availabilityStatus">
+              @for (st of availabilityOptions; track st) {
+                <option [value]="st">{{ st.replace('_', ' ') }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="showFormModal.set(false)">Cancel</button>
+          <button type="submit" class="btn btn-brand" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : (editingId() ? 'Update Item' : 'Save Item') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Detail Modal -->
+@if (detailItem(); as d) {
+  <div class="modal-backdrop-custom" (click)="detailItem.set(null)">
+    <div class="modal-panel-custom p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">Menu Item Details</h5>
+        <button type="button" class="btn-close" (click)="detailItem.set(null)"></button>
+      </div>
+      <dl class="row mb-0">
+        <dt class="col-4 text-muted">Item Code</dt><dd class="col-8 fw-semibold">{{ d.itemCode }}</dd>
+        <dt class="col-4 text-muted">Name</dt><dd class="col-8 fw-semibold">{{ d.itemName }}</dd>
+        <dt class="col-4 text-muted">Category</dt><dd class="col-8">{{ d.categoryName }}</dd>
+        <dt class="col-4 text-muted">Price</dt><dd class="col-8">&#8377;{{ d.price | number:'1.2-2' }}</dd>
+        <dt class="col-4 text-muted">Dietary Label</dt><dd class="col-8"><app-status-badge [status]="d.dietaryLabel" /></dd>
+        <dt class="col-4 text-muted">Availability</dt><dd class="col-8"><app-status-badge [status]="d.availabilityStatus" /></dd>
+      </dl>
+    </div>
+  </div>
+}
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  title="Delete Menu Item"
+  [message]="'Permanently delete ' + (deleteTarget()?.itemName ?? '') + ' (' + (deleteTarget()?.itemCode ?? '') + ')?'"
+  confirmLabel="Delete"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+/>

@@ -1,0 +1,300 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Table Reservations &amp; Availability</h1>
+    <p class="page-subtitle">Check real-time time-slot conflicts, book tables, and manage guest check-ins</p>
+  </div>
+  <button class="btn btn-brand" (click)="openCreate()">
+    <i class="bi bi-calendar-plus me-1"></i> New Reservation
+  </button>
+</div>
+
+<app-alert-banner
+  [errorMessage]="error()"
+  [successMessage]="success()"
+  (clearError)="error.set(null)"
+  (clearSuccess)="success.set(null)"
+/>
+
+<!-- Interactive Table Availability Checker -->
+<div class="card-modern p-3 mb-4 border-warning-subtle">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-search-heart text-warning me-2"></i>Check Table Availability</h6>
+    <small class="text-muted">Verifies capacity &amp; overlapping bookings via <code>GET /api/reservations/availability</code></small>
+  </div>
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Date</label>
+      <input type="date" class="form-control" [(ngModel)]="availDate">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Start Time</label>
+      <input type="time" class="form-control" [(ngModel)]="availStartTime">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">End Time</label>
+      <input type="time" class="form-control" [(ngModel)]="availEndTime">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Guests</label>
+      <input type="number" min="1" max="30" class="form-control" [(ngModel)]="availGuestCount">
+    </div>
+    <div class="col-md-3">
+      <button class="btn btn-dark w-100" (click)="runAvailabilityCheck()" [disabled]="checkingAvailability()">
+        <i class="bi bi-check2-square me-1"></i>
+        {{ checkingAvailability() ? 'Checking...' : 'Check Availability' }}
+      </button>
+    </div>
+  </div>
+
+  @if (availabilityChecked()) {
+    <div class="row g-2 mt-3">
+      @for (slot of availabilityResults(); track slot.tableId) {
+        <div class="col-md-4 col-lg-3">
+          <div class="p-2 rounded-3 border h-100 d-flex flex-column justify-content-between"
+               [class]="slot.availableForSlot ? 'bg-success-subtle border-success-subtle' : 'bg-light'">
+            <div>
+              <div class="d-flex justify-content-between align-items-center">
+                <strong>{{ slot.tableNumber }} ({{ slot.seatingCapacity }}p)</strong>
+                <span class="badge" [class]="slot.availableForSlot ? 'text-bg-success' : 'text-bg-secondary'">
+                  {{ slot.availableForSlot ? 'Free' : 'Unavailable' }}
+                </span>
+              </div>
+              <div class="small text-muted">{{ slot.sectionName }}</div>
+              <div class="small mt-1" [class]="slot.availableForSlot ? 'text-success-emphasis' : 'text-danger'">
+                {{ slot.reason }}
+              </div>
+            </div>
+            @if (slot.availableForSlot) {
+              <button class="btn btn-sm btn-success mt-2 w-100" (click)="bookAvailableTable(slot)">
+                Book {{ slot.tableNumber }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- Reservation List Filter Bar -->
+<div class="card-modern p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Search</label>
+      <input type="text" class="form-control" placeholder="Code, guest, phone, table..."
+             [(ngModel)]="filterSearch" (keyup.enter)="loadReservations()">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Reservation Date</label>
+      <input type="date" class="form-control" [(ngModel)]="filterDate" (change)="loadReservations()">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Status</label>
+      <select class="form-select" [(ngModel)]="filterStatus" (change)="loadReservations()">
+        <option value="">All Statuses</option>
+        @for (st of statusOptions; track st) {
+          <option [value]="st">{{ st.replace('_', ' ') }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+      <button class="btn btn-primary" (click)="loadReservations()"><i class="bi bi-search"></i></button>
+      <button class="btn btn-outline-primary flex-grow-1" (click)="filterToday()">Today</button>
+      <button class="btn btn-outline-secondary" (click)="resetFilters()">All Dates</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reservations Table -->
+<div class="card-modern">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Date &amp; Time</th>
+          <th>Customer</th>
+          <th>Table</th>
+          <th>Guests</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="7" class="text-center py-4 text-muted">Loading reservations...</td></tr>
+        } @else {
+          @for (r of reservations(); track r.reservationId) {
+            <tr>
+              <td class="fw-semibold">{{ r.reservationCode }}</td>
+              <td>
+                <div class="fw-medium">{{ r.reservationDate }}</div>
+                <small class="text-muted">{{ formatTime(r.startTime) }} &ndash; {{ formatTime(r.endTime) }}</small>
+              </td>
+              <td>
+                <div class="fw-medium">{{ r.customerName }}</div>
+                <small class="text-muted">{{ r.customerPhone }}</small>
+              </td>
+              <td>
+                <span class="fw-semibold">{{ r.tableNumber }}</span>
+                <small class="text-muted d-block">{{ r.sectionName }}</small>
+              </td>
+              <td>{{ r.guestCount }} / {{ r.tableCapacity }}</td>
+              <td><app-status-badge [status]="r.status" /></td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <button class="btn btn-outline-secondary" (click)="detailReservation.set(r)" title="Details"><i class="bi bi-eye"></i></button>
+                  <button class="btn btn-outline-primary" (click)="openEdit(r)" title="Edit"><i class="bi bi-pencil"></i></button>
+                  @if (r.status === 'BOOKED') {
+                    <button class="btn btn-outline-success" (click)="updateStatus(r, 'CHECKED_IN')" title="Check In">
+                      <i class="bi bi-box-arrow-in-right"></i>
+                    </button>
+                  }
+                  @if (r.status === 'CHECKED_IN') {
+                    <button class="btn btn-outline-info" (click)="updateStatus(r, 'COMPLETED')" title="Complete">
+                      <i class="bi bi-check2-all"></i>
+                    </button>
+                  }
+                  @if (r.status === 'BOOKED' || r.status === 'CHECKED_IN') {
+                    <button class="btn btn-outline-warning" (click)="updateStatus(r, 'CANCELLED')" title="Cancel Reservation">
+                      <i class="bi bi-x-circle"></i>
+                    </button>
+                  }
+                  <button class="btn btn-outline-danger" (click)="deleteTarget.set(r)" title="Delete"><i class="bi bi-trash"></i></button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="text-center py-4 text-muted">No reservations found.</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Create / Edit Reservation Modal -->
+@if (showFormModal()) {
+  <div class="modal-backdrop-custom" (click)="showFormModal.set(false)">
+    <div class="modal-panel-custom p-4" style="max-width: 640px" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">{{ editingId() ? 'Edit Reservation' : 'Create Reservation' }}</h5>
+        <button type="button" class="btn-close" (click)="showFormModal.set(false)"></button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submitForm()">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Customer *</label>
+            <select class="form-select" formControlName="customerId">
+              <option [ngValue]="0" disabled>Select guest</option>
+              @for (c of customers(); track c.customerId) {
+                <option [ngValue]="c.customerId">{{ c.customerName }} ({{ c.phone }})</option>
+              }
+            </select>
+            @if (form.controls.customerId.touched && form.controls.customerId.invalid) {
+              <div class="invalid-feedback-custom">Please select a customer.</div>
+            }
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Dining Table *</label>
+            <select class="form-select" formControlName="tableId">
+              <option [ngValue]="0" disabled>Select table</option>
+              @for (t of tables(); track t.tableId) {
+                <option [ngValue]="t.tableId">
+                  {{ t.tableNumber }} &mdash; {{ t.sectionName }} (Max {{ t.seatingCapacity }}p) [{{ t.tableStatus }}]
+                </option>
+              }
+            </select>
+            @if (form.controls.tableId.touched && form.controls.tableId.invalid) {
+              <div class="invalid-feedback-custom">Please select a dining table.</div>
+            }
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Date *</label>
+            <input type="date" class="form-control" formControlName="reservationDate">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Start Time *</label>
+            <input type="time" class="form-control" formControlName="startTime">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">End Time *</label>
+            <input type="time" class="form-control" formControlName="endTime">
+          </div>
+          @if (form.errors?.['invalidTimeRange'] && (form.controls.endTime.touched || form.controls.startTime.touched)) {
+            <div class="col-12 mt-0">
+              <div class="invalid-feedback-custom">End time must be strictly after start time.</div>
+            </div>
+          }
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Guest Count *</label>
+            <input type="number" min="1" max="30" class="form-control" formControlName="guestCount">
+            @if (form.controls.guestCount.touched && form.controls.guestCount.invalid) {
+              <div class="invalid-feedback-custom">Enter between 1 and 30 guests.</div>
+            }
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Status *</label>
+            <select class="form-select" formControlName="status">
+              @for (st of statusOptions; track st) {
+                <option [value]="st">{{ st.replace('_', ' ') }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Code (Optional)</label>
+            <input type="text" class="form-control" formControlName="reservationCode" placeholder="Auto-generated">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-semibold">Special Request</label>
+            <textarea class="form-control" rows="2" formControlName="specialRequest" placeholder="Window seat, birthday cake, high chair..."></textarea>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="showFormModal.set(false)">Cancel</button>
+          <button type="submit" class="btn btn-brand" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : (editingId() ? 'Update Reservation' : 'Confirm Booking') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Detail Modal -->
+@if (detailReservation(); as d) {
+  <div class="modal-backdrop-custom" (click)="detailReservation.set(null)">
+    <div class="modal-panel-custom p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">Reservation {{ d.reservationCode }}</h5>
+        <button type="button" class="btn-close" (click)="detailReservation.set(null)"></button>
+      </div>
+      <dl class="row mb-0">
+        <dt class="col-4 text-muted">Status</dt><dd class="col-8"><app-status-badge [status]="d.status" /></dd>
+        <dt class="col-4 text-muted">Guest</dt><dd class="col-8 fw-semibold">{{ d.customerName }} ({{ d.customerPhone }})</dd>
+        <dt class="col-4 text-muted">Table</dt><dd class="col-8">{{ d.tableNumber }} &mdash; {{ d.sectionName }} (Capacity: {{ d.tableCapacity }})</dd>
+        <dt class="col-4 text-muted">Date</dt><dd class="col-8">{{ d.reservationDate }}</dd>
+        <dt class="col-4 text-muted">Time Slot</dt><dd class="col-8">{{ formatTime(d.startTime) }} &ndash; {{ formatTime(d.endTime) }}</dd>
+        <dt class="col-4 text-muted">Guests</dt><dd class="col-8">{{ d.guestCount }}</dd>
+        <dt class="col-4 text-muted">Special Request</dt><dd class="col-8">{{ d.specialRequest || 'None' }}</dd>
+      </dl>
+    </div>
+  </div>
+}
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  title="Delete Reservation"
+  [message]="'Permanently delete reservation ' + (deleteTarget()?.reservationCode ?? '') + '? Use Cancel if you want to keep a cancellation record.'"
+  confirmLabel="Delete"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+/>

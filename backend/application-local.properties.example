@@ -1,0 +1,6 @@
+# Copy this file to "application-local.properties" in the backend/ folder
+# and enter your local MySQL username and password.
+# "application-local.properties" is listed in .gitignore so your password is never pushed to GitHub.
+
+spring.datasource.username=root
+spring.datasource.password=YOUR_MYSQL_PASSWORD_HERE

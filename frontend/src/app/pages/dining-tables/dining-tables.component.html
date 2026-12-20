@@ -1,0 +1,164 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dining Tables &amp; Seating Capacity</h1>
+    <p class="page-subtitle">Configure floor layout, table capacities, sections, and service availability</p>
+  </div>
+  <button class="btn btn-brand" (click)="openCreate()">
+    <i class="bi bi-plus-lg me-1"></i> Add Dining Table
+  </button>
+</div>
+
+<app-alert-banner
+  [errorMessage]="error()"
+  [successMessage]="success()"
+  (clearError)="error.set(null)"
+  (clearSuccess)="success.set(null)"
+/>
+
+<!-- Filter Bar -->
+<div class="card-modern p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Search</label>
+      <input type="text" class="form-control" placeholder="Table number or section name..."
+             [(ngModel)]="searchTerm" (keyup.enter)="loadTables()">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Table Status</label>
+      <select class="form-select" [(ngModel)]="statusFilter" (change)="loadTables()">
+        <option value="">All Statuses</option>
+        @for (st of statusOptions; track st) {
+          <option [value]="st">{{ st.replace('_', ' ') }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button class="btn btn-primary flex-grow-1" (click)="loadTables()"><i class="bi bi-search me-1"></i> Filter</button>
+      <button class="btn btn-outline-secondary" (click)="searchTerm=''; statusFilter=''; loadTables()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Table List -->
+<div class="card-modern">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Table #</th>
+          <th>Section</th>
+          <th>Seating Capacity</th>
+          <th>Active/Future Bookings</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">Loading dining tables...</td></tr>
+        } @else {
+          @for (t of tables(); track t.tableId) {
+            <tr>
+              <td class="fw-bold fs-6">{{ t.tableNumber }}</td>
+              <td>{{ t.sectionName }}</td>
+              <td><i class="bi bi-people me-1 text-muted"></i>{{ t.seatingCapacity }} guests</td>
+              <td><span class="badge text-bg-light border">{{ t.activeReservationCount }}</span></td>
+              <td><app-status-badge [status]="t.tableStatus" /></td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <button class="btn btn-outline-secondary" (click)="detailTable.set(t)" title="Details"><i class="bi bi-eye"></i></button>
+                  <button class="btn btn-outline-primary" (click)="openEdit(t)" title="Edit"><i class="bi bi-pencil"></i></button>
+                  <button class="btn btn-outline-danger" (click)="deleteTarget.set(t)" title="Delete"><i class="bi bi-trash"></i></button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="text-center py-4 text-muted">No dining tables found.</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+@if (showFormModal()) {
+  <div class="modal-backdrop-custom" (click)="showFormModal.set(false)">
+    <div class="modal-panel-custom p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">{{ editingId() ? 'Edit Dining Table' : 'Add Dining Table' }}</h5>
+        <button type="button" class="btn-close" (click)="showFormModal.set(false)"></button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submitForm()">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Table Number *</label>
+            <input type="text" class="form-control" formControlName="tableNumber" placeholder="e.g., T09">
+            @if (form.controls.tableNumber.touched && form.controls.tableNumber.invalid) {
+              <div class="invalid-feedback-custom">Table number is required (max 20 chars).</div>
+            }
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Seating Capacity *</label>
+            <input type="number" min="1" max="30" class="form-control" formControlName="seatingCapacity">
+            @if (form.controls.seatingCapacity.touched && form.controls.seatingCapacity.invalid) {
+              <div class="invalid-feedback-custom">Enter a capacity between 1 and 30.</div>
+            }
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Section Name *</label>
+            <input type="text" class="form-control" formControlName="sectionName" placeholder="Main Hall, Patio, Window...">
+            @if (form.controls.sectionName.touched && form.controls.sectionName.invalid) {
+              <div class="invalid-feedback-custom">Section name is required (2-60 chars).</div>
+            }
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Table Status *</label>
+            <select class="form-select" formControlName="tableStatus">
+              @for (st of statusOptions; track st) {
+                <option [value]="st">{{ st.replace('_', ' ') }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="showFormModal.set(false)">Cancel</button>
+          <button type="submit" class="btn btn-brand" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : (editingId() ? 'Update Table' : 'Save Table') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Detail Modal -->
+@if (detailTable(); as d) {
+  <div class="modal-backdrop-custom" (click)="detailTable.set(null)">
+    <div class="modal-panel-custom p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">Table {{ d.tableNumber }} Details</h5>
+        <button type="button" class="btn-close" (click)="detailTable.set(null)"></button>
+      </div>
+      <dl class="row mb-0">
+        <dt class="col-5 text-muted">Table ID</dt><dd class="col-7">#{{ d.tableId }}</dd>
+        <dt class="col-5 text-muted">Table Number</dt><dd class="col-7 fw-bold">{{ d.tableNumber }}</dd>
+        <dt class="col-5 text-muted">Section</dt><dd class="col-7">{{ d.sectionName }}</dd>
+        <dt class="col-5 text-muted">Seating Capacity</dt><dd class="col-7">{{ d.seatingCapacity }} guests</dd>
+        <dt class="col-5 text-muted">Status</dt><dd class="col-7"><app-status-badge [status]="d.tableStatus" /></dd>
+        <dt class="col-5 text-muted">Active/Future Bookings</dt><dd class="col-7">{{ d.activeReservationCount }}</dd>
+      </dl>
+    </div>
+  </div>
+}
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  title="Delete Dining Table"
+  [message]="'Delete table ' + (deleteTarget()?.tableNumber ?? '') + '? Tables linked to reservations cannot be deleted; mark them OUT_OF_SERVICE instead.'"
+  confirmLabel="Delete"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+/>

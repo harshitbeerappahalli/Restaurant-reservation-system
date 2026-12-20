@@ -1,0 +1,8 @@
+.table-tile {
+  background: #ffffff;
+  border-left-width: 4px !important;
+}
+.status-available { border-left-color: #198754 !important; }
+.status-reserved { border-left-color: #0d6efd !important; }
+.status-occupied { border-left-color: #f59e0b !important; }
+.status-out_of_service { border-left-color: #dc3545 !important; opacity: 0.85; }

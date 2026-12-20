@@ -1,0 +1,167 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Menu Categories</h1>
+    <p class="page-subtitle">Organize menu sections and toggle category visibility</p>
+  </div>
+  <button class="btn btn-brand" (click)="openCreate()">
+    <i class="bi bi-plus-lg me-1"></i> Add Category
+  </button>
+</div>
+
+<app-alert-banner
+  [errorMessage]="error()"
+  [successMessage]="success()"
+  (clearError)="error.set(null)"
+  (clearSuccess)="success.set(null)"
+/>
+
+<!-- Filter Bar -->
+<div class="card-modern p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Search Category</label>
+      <input type="text" class="form-control" placeholder="Search by name or description..."
+             [(ngModel)]="searchTerm" (keyup.enter)="loadCategories()">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Status</label>
+      <select class="form-select" [(ngModel)]="activeFilter" (change)="loadCategories()">
+        <option value="">All Statuses</option>
+        <option value="true">Active Only</option>
+        <option value="false">Inactive Only</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button class="btn btn-primary flex-grow-1" (click)="loadCategories()">
+        <i class="bi bi-search me-1"></i> Filter
+      </button>
+      <button class="btn btn-outline-secondary" (click)="searchTerm=''; activeFilter=''; loadCategories()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card-modern">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Category Name</th>
+          <th>Description</th>
+          <th>Items</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">Loading categories...</td></tr>
+        } @else {
+          @for (cat of categories(); track cat.categoryId) {
+            <tr>
+              <td class="text-muted">#{{ cat.categoryId }}</td>
+              <td class="fw-semibold">{{ cat.categoryName }}</td>
+              <td class="text-muted small">{{ cat.description || '—' }}</td>
+              <td><span class="badge text-bg-light border">{{ cat.itemCount }} item(s)</span></td>
+              <td><app-status-badge [status]="cat.active ? 'ACTIVE' : 'INACTIVE'" /></td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <button class="btn btn-outline-secondary" (click)="detailCategory.set(cat)" title="Details">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                  <button class="btn btn-outline-primary" (click)="openEdit(cat)" title="Edit">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="btn btn-outline-warning" (click)="toggleActive(cat)" title="Activate/Deactivate">
+                    <i class="bi" [class]="cat.active ? 'bi-toggle-on' : 'bi-toggle-off'"></i>
+                  </button>
+                  <button class="btn btn-outline-danger" (click)="deleteTarget.set(cat)" title="Delete">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="text-center py-4 text-muted">No menu categories found.</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Create / Edit Modal -->
+@if (showFormModal()) {
+  <div class="modal-backdrop-custom" (click)="closeForm()">
+    <div class="modal-panel-custom p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">{{ editingId() ? 'Edit Menu Category' : 'Add Menu Category' }}</h5>
+        <button type="button" class="btn-close" (click)="closeForm()"></button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submitForm()">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Category Name *</label>
+          <input type="text" class="form-control" formControlName="categoryName" placeholder="e.g., Starters">
+          @if (form.controls.categoryName.touched && form.controls.categoryName.invalid) {
+            <div class="invalid-feedback-custom">Category name is required (2-100 characters).</div>
+          }
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Description</label>
+          <textarea class="form-control" rows="3" formControlName="description" placeholder="Optional description..."></textarea>
+          @if (form.controls.description.touched && form.controls.description.invalid) {
+            <div class="invalid-feedback-custom">Description cannot exceed 500 characters.</div>
+          }
+        </div>
+
+        <div class="form-check form-switch mb-4">
+          <input class="form-check-input" type="checkbox" id="catActive" formControlName="active">
+          <label class="form-check-label" for="catActive">Category is Active</label>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-secondary" (click)="closeForm()">Cancel</button>
+          <button type="submit" class="btn btn-brand" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : (editingId() ? 'Update Category' : 'Save Category') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Detail Modal -->
+@if (detailCategory(); as d) {
+  <div class="modal-backdrop-custom" (click)="detailCategory.set(null)">
+    <div class="modal-panel-custom p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-bold">Category Details</h5>
+        <button type="button" class="btn-close" (click)="detailCategory.set(null)"></button>
+      </div>
+      <dl class="row mb-0">
+        <dt class="col-4 text-muted">Category ID</dt>
+        <dd class="col-8">#{{ d.categoryId }}</dd>
+        <dt class="col-4 text-muted">Name</dt>
+        <dd class="col-8 fw-semibold">{{ d.categoryName }}</dd>
+        <dt class="col-4 text-muted">Status</dt>
+        <dd class="col-8"><app-status-badge [status]="d.active ? 'ACTIVE' : 'INACTIVE'" /></dd>
+        <dt class="col-4 text-muted">Menu Items</dt>
+        <dd class="col-8">{{ d.itemCount }} item(s)</dd>
+        <dt class="col-4 text-muted">Description</dt>
+        <dd class="col-8">{{ d.description || 'No description provided.' }}</dd>
+      </dl>
+    </div>
+  </div>
+}
+
+<app-confirm-dialog
+  [open]="deleteTarget() !== null"
+  title="Delete Menu Category"
+  [message]="'Delete category ' + (deleteTarget()?.categoryName ?? '') + '? Categories containing items cannot be deleted and should be deactivated instead.'"
+  confirmLabel="Delete"
+  (confirmed)="confirmDelete()"
+  (cancelled)="deleteTarget.set(null)"
+/>

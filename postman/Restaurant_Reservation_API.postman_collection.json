@@ -1,0 +1,275 @@
+{
+  "info": {
+    "name": "Restaurant Table Reservation & Menu Management API",
+    "description": "Complete CRUD and business-rule test suite (including overlap conflict, capacity exceeded, and cancellation re-availability tests).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Dashboard Summary",
+      "item": [
+        {
+          "name": "GET Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard/summary"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Menu Categories",
+      "item": [
+        {
+          "name": "GET All Categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/menu-categories"
+          }
+        },
+        {
+          "name": "POST Create Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryName\": \"Chef Specials\",\n  \"description\": \"Limited-edition weekend dishes\",\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/menu-categories"
+          }
+        },
+        {
+          "name": "PUT Update Category (ID 1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryName\": \"Starters\",\n  \"description\": \"Hot and cold appetizers, soups, and small plates\",\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/menu-categories/1"
+          }
+        },
+        {
+          "name": "DELETE Category with Items (Expect 409 Conflict)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/menu-categories/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Menu Items",
+      "item": [
+        {
+          "name": "GET All Menu Items",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/menu-items"
+          }
+        },
+        {
+          "name": "POST Create Menu Item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itemCode\": \"STR-099\",\n  \"itemName\": \"Crispy Lotus Stem\",\n  \"categoryId\": 1,\n  \"price\": 340.0,\n  \"dietaryLabel\": \"VEGAN\",\n  \"availabilityStatus\": \"AVAILABLE\"\n}"
+            },
+            "url": "{{baseUrl}}/menu-items"
+          }
+        },
+        {
+          "name": "PUT Update Menu Item (ID 1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itemCode\": \"STR-001\",\n  \"itemName\": \"Smoked Paneer Tikka Skewers\",\n  \"categoryId\": 1,\n  \"price\": 350.0,\n  \"dietaryLabel\": \"VEG\",\n  \"availabilityStatus\": \"AVAILABLE\"\n}"
+            },
+            "url": "{{baseUrl}}/menu-items/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Dining Tables",
+      "item": [
+        {
+          "name": "GET All Dining Tables",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dining-tables"
+          }
+        },
+        {
+          "name": "POST Create Dining Table",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableNumber\": \"T09\",\n  \"seatingCapacity\": 4,\n  \"sectionName\": \"Garden Terrace\",\n  \"tableStatus\": \"AVAILABLE\"\n}"
+            },
+            "url": "{{baseUrl}}/dining-tables"
+          }
+        },
+        {
+          "name": "DELETE Table With Future Booking (Expect 409 Conflict)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/dining-tables/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Customers",
+      "item": [
+        {
+          "name": "GET All Customers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/customers"
+          }
+        },
+        {
+          "name": "POST Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Karthik Menon\",\n  \"phone\": \"9812345678\",\n  \"email\": \"karthik.menon@example.com\",\n  \"notes\": \"Prefers patio seating\"\n}"
+            },
+            "url": "{{baseUrl}}/customers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Reservations & Business Rules Tests",
+      "item": [
+        {
+          "name": "GET All Reservations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/reservations"
+          }
+        },
+        {
+          "name": "GET Check Table Availability",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/reservations/availability?date=2026-12-25&startTime=19:00&endTime=20:30&guestCount=4"
+          }
+        },
+        {
+          "name": "POST Valid Reservation (Expect 201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationCode\": \"RES-DEMO-101\",\n  \"customerId\": 1,\n  \"tableId\": 5,\n  \"reservationDate\": \"2026-12-25\",\n  \"startTime\": \"19:00\",\n  \"endTime\": \"20:30\",\n  \"guestCount\": 4,\n  \"status\": \"BOOKED\",\n  \"specialRequest\": \"Festive dinner\"\n}"
+            },
+            "url": "{{baseUrl}}/reservations"
+          }
+        },
+        {
+          "name": "POST Overlapping Reservation (Expect 409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationCode\": \"RES-DEMO-OVERLAP\",\n  \"customerId\": 2,\n  \"tableId\": 5,\n  \"reservationDate\": \"2026-12-25\",\n  \"startTime\": \"19:30\",\n  \"endTime\": \"21:00\",\n  \"guestCount\": 3,\n  \"status\": \"BOOKED\",\n  \"specialRequest\": \"Should fail due to overlap on table 5\"\n}"
+            },
+            "url": "{{baseUrl}}/reservations"
+          }
+        },
+        {
+          "name": "POST Guest Count Above Capacity (Expect 400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationCode\": \"RES-DEMO-OVERCAP\",\n  \"customerId\": 2,\n  \"tableId\": 1,\n  \"reservationDate\": \"2026-12-26\",\n  \"startTime\": \"19:00\",\n  \"endTime\": \"20:30\",\n  \"guestCount\": 6,\n  \"status\": \"BOOKED\",\n  \"specialRequest\": \"Table T01 capacity is 2; 6 guests must fail\"\n}"
+            },
+            "url": "{{baseUrl}}/reservations"
+          }
+        },
+        {
+          "name": "PATCH Cancel Reservation (Frees Time Slot)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/reservations/1/status?status=CANCELLED"
+          }
+        },
+        {
+          "name": "PATCH Check-In Reservation",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/reservations/3/status?status=CHECKED_IN"
+          }
+        }
+      ]
+    }
+  ]
+}
